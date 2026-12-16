@@ -18,12 +18,12 @@ import { BankApi } from '@codetay/bankapi-node';
 
 const client = new BankApi(process.env.BANKAPI_KEY!);
 
-const summary = await client.banking.summary({ days: 7 });
-console.log(summary.creditTotalVnd);
+const summary = await client.banking.summary({ currency: 'VND', days: 7 });
+console.log(summary.creditTotal, summary.currency);
 
 // One page at a time
 const page = await client.banking.transactions({ limit: 50, direction: 'credit' });
-for (const tx of page.items) console.log(tx.id, tx.amountVnd);
+for (const tx of page.items) console.log(tx.id, tx.amount, tx.currency);
 
 // Or every page, fetched lazily
 for await (const tx of await client.banking.transactions({ matchStatus: 'unmatched' })) {
@@ -38,7 +38,8 @@ for await (const conn of await client.banking.connections()) {
 
 ## Base URL and API version
 
-3.x talks only to API v2. Every call goes under `/v2` (exported as
+3.x talks only to API v2, release 0.12 or later (the one that answers `amount`
+and `currency`). Every call goes under `/v2` (exported as
 `API_VERSION_PATH`), which the SDK appends itself.
 
 `baseUrl` is the origin only, for example `baseUrl: 'https://acme.bankapi.vn'`.
@@ -83,14 +84,15 @@ caller needs.
 ```ts
 const intent = await client.banking.createPaymentIntent({
   code: 'PN1042',
-  expectedAmountVnd: 150_000,
+  expectedAmount: 150_000,
+  currency: 'VND', // required, like the amount
   expiresInSecs: 900, // optional; server default when omitted
 });
-console.log(intent.id, intent.status, intent.expectedAmountVnd);
+console.log(intent.id, intent.status, intent.expectedAmount, intent.currency);
 
 // Pass your own key so a retried request is guaranteed to replay, not double-create
 const retried = await client.banking.createPaymentIntent(
-  { code: 'PN1042', expectedAmountVnd: 150_000 },
+  { code: 'PN1042', expectedAmount: 150_000, currency: 'VND' },
   { idempotencyKey: 'order-1042-attempt-1' },
 );
 
@@ -133,14 +135,31 @@ const event = constructEvent(rawBody, request.headers, process.env.BANKAPI_WEBHO
 // event.webhookId, event.type, event.api_version ('2'), event.created_at, event.org_id, event.data
 
 if (isWebhookEvent(event, 'banking.credit')) {
-  event.data.amount_vnd; // typed: this branch narrows to BankingCreditEvent
-  event.data.transaction_id;
+  // typed: this branch narrows to BankingCreditEvent
+  const { amount, currency, transaction_id } = event.data;
+  if (currency === order.currency && amount === order.total) {
+    markPaid(order, transaction_id);
+  }
 }
 ```
 
+**Compare the currency as well as the amount.** `amount` is in minor units of
+`currency` (ISO 4217): 50000 with `USD` is 500 dollars, not 50000 đồng. An
+order in another currency is not paid by it, whatever the two numbers are.
+
+`constructEvent` reads the money of `banking.credit`, `banking.debit` and
+`banking.payment_matched` by the API's own rule. `amount` with `currency` is
+the shape of API 0.12 and later. An event stored before that upgrade is still
+redelivered for 7 days with `amount_vnd` alone, which means VND; you receive it
+as `amount` and `currency: 'VND'`, never as `amount_vnd`. Anything else
+(`amount` without `currency`, both names together, a value that is not a
+positive integer) throws `MalformedEventError`. It is not a signature failure:
+answer `5xx` so BankAPI retries, and look at the event.
+
 **Only `banking.credit` is money in.** Record a payment on that one type.
 `banking.payment_matched` (an intent matched a credit you already got),
-`flow.output` (a flow's output, which may carry `amount_vnd` too) and
+`flow.output` (a flow's output, which may carry an `amount` too, or the old `amount_vnd`: its
+`data` is passed through as the flow built it) and
 `connector.test` (the dashboard's "send test") are not payments: never count
 them as one. `banking.debit` is opt-in: an endpoint receives it only when its
 `event_types` names it.
@@ -165,11 +184,11 @@ this SDK was generated) parses as an `UnknownWebhookEnvelope` instead of
 throwing — check `isWebhookEvent` before narrowing, and fall back to
 `event.data` typed as `Record<string, unknown>` for anything else.
 
-`event.data` comes from `JSON.parse`, so an `amount_vnd` above
+`event.data` comes from `JSON.parse`, so an `amount` above
 `Number.MAX_SAFE_INTEGER` (2^53-1) loses precision the same way any other
 `JSON.parse` call would. The server guarantees exactness only up to that bound
 end to end, so this is a documented limit, not a bug: BankAPI amounts
-realistically never approach it. The same holds for `amountVnd` on every
+realistically never approach it. The same holds for `amount` on every
 resource the client returns.
 
 Endpoint secrets are `whsec_<base64>`. `decodeSecret` accepts both the
@@ -190,14 +209,14 @@ app.post(
   (req, res) => {
     const event = req.bankapiEvent!;
     if (isWebhookEvent(event, 'banking.credit')) {
-      // queue event.data.transaction_id / amount_vnd for your own processing
+      // queue event.data.transaction_id / amount / currency for your own processing
     }
     res.sendStatus(200); // answer fast, do the work asynchronously
   },
 );
 ```
 
-The middleware reuses a raw `Buffer` or string body captured by an earlier `express.raw()`, and reads the request stream itself when nothing captured it. Do not let `express.json()` parse the webhook route: a parsed body cannot be verified, so every delivery would be rejected. Mount the webhook route before `express.json()`, or scope that parser away from this route. An unverified request is answered with `400`, a self-read body larger than 1 MiB with `413`; neither reaches the handler.
+The middleware reuses a raw `Buffer` or string body captured by an earlier `express.raw()`, and reads the request stream itself when nothing captured it. Do not let `express.json()` parse the webhook route: a parsed body cannot be verified, so every delivery would be rejected. Mount the webhook route before `express.json()`, or scope that parser away from this route. An unverified request is answered with `400`, a self-read body larger than 1 MiB with `413`; neither reaches the handler. A `MalformedEventError` goes to `next(err)`, so Express answers `500` and BankAPI retries; keep it a `5xx` in your own error handler.
 
 ### Fastify
 
@@ -286,7 +305,7 @@ Every API failure throws a subclass of `BankApiError` carrying `status`,
 | 429          | `RateLimitError` (with `retryAfter`)                      |
 | other        | `BankApiError`                                            |
 | no response  | `ConnectionError` (`status` 0, original error on `cause`) |
-| 2xx non-JSON | `MalformedResponseError`                                  |
+| 2xx non-JSON | `MalformedResponseError` (also: money it cannot read)     |
 
 `status: 0` is shared by two distinct cases: `ConnectionError` (no response
 was received) and a client-side `ValidationError` raised before any request
@@ -301,15 +320,18 @@ Mutations are never retried.
 ## API
 
 ```ts
-client.banking.summary({ days }); // BankingSummary: creditTotalVnd, creditMatchedTotalVnd, debitTotalVnd, …
+client.banking.summary({ currency, days }); // BankingSummary: currency, creditTotal, creditMatchedTotal, debitTotal, …
 client.banking.connections({ limit, cursor, q }); // Page<Connection>
 client.banking.connectionsSummary({ days });
 client.banking.connection(connectionId);
 client.banking.transactions({ limit, cursor, direction, connectionId, from, to, q, matchStatus }); // Page<Transaction>
-client.banking.transaction(txId); // Transaction: amountVnd, accountNumber, matchStatus, …
+client.banking.transaction(txId); // Transaction: amount, currency, accountNumber, matchStatus, …
 client.banking.matchTransaction(txId, intentId); // the matched Transaction
 client.banking.paymentIntents({ status, limit, cursor }); // Page<PaymentIntent>
-client.banking.createPaymentIntent({ code, expectedAmountVnd, expiresInSecs }, { idempotencyKey });
+client.banking.createPaymentIntent(
+  { code, expectedAmount, currency, expiresInSecs },
+  { idempotencyKey },
+);
 client.banking.paymentIntent(intentId);
 
 client.webhookEndpoints.create(url, eventTypes, description); // CreatedEndpoint: id, url, secret
@@ -323,7 +345,10 @@ client.webhookEndpoints.deliveries(id, { limit, cursor }); // Page<Delivery>
 ```
 
 A `Page` holds `items` and `nextCursor`; `for await` walks every page lazily.
-Money fields end in `Vnd` and hold whole VND.
+Every amount is an integer in minor units of the `currency` beside it (whole
+VND for `VND`). The API answers both since 0.12; a response without them throws
+`MalformedResponseError` instead of reading as 0, so this version needs API 0.12
+or later for its REST calls.
 
 ## Development
 

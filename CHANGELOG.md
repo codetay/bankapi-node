@@ -4,6 +4,56 @@ All notable changes to this package are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.0-rc.2] - Unreleased
+
+Money is now an amount and its currency, as in API 0.12. The contract is pinned
+to the API's v0.13 branch by `test/fixtures/openapi.lock.json`; the pin moves to
+the `v0.13.0` tag before release.
+
+### Breaking
+
+- No money field ends in `Vnd` any more. Each is an integer in minor units of
+  the `currency` (ISO 4217) beside it:
+
+  | 3.0.0-rc.1                                             | 3.0.0-rc.2                                                               |
+  | ------------------------------------------------------ | ------------------------------------------------------------------------ |
+  | `tx.amountVnd`                                         | `tx.amount` + `tx.currency`                                              |
+  | `intent.expectedAmountVnd`                             | `intent.expectedAmount` + `intent.currency`                              |
+  | `createPaymentIntent({ code, expectedAmountVnd })`     | `createPaymentIntent({ code, expectedAmount, currency })`: both required |
+  | `summary({ days })`                                    | `summary({ currency, days })`: `currency` is required                    |
+  | `summary.creditTotalVnd`                               | `summary.creditTotal` (+ `summary.currency`)                             |
+  | `summary.creditMatchedTotalVnd`                        | `summary.creditMatchedTotal`                                             |
+  | `summary.debitTotalVnd`                                | `summary.debitTotal`                                                     |
+  | `credit_total_vnd`, … in `prev`, `days`, `connections` | `credit_total`, …                                                        |
+  | `today_credit_vnd`, … in `connectionsSummary()`        | `today_credit`, … + `currency`                                           |
+  | webhook `event.data.amount_vnd`                        | `event.data.amount` + `event.data.currency`                              |
+
+- Wherever you compare a payment with an order, compare the currency too.
+- REST calls need API 0.12 or later. A response whose money cannot be read (an
+  older API answers `*_vnd`) throws `MalformedResponseError`; it used to read
+  as 0.
+- `constructEvent` throws the new `MalformedEventError` when a banking event's
+  money cannot be read. Answer `5xx` so BankAPI retries; the Express middleware
+  passes it to `next(err)`.
+- `connectionsSummary()` takes `ConnectionsSummaryOptions`; `SummaryOptions` now
+  requires `currency`.
+
+### Added
+
+- `constructEvent` still reads a webhook of the old shape (`amount_vnd` alone,
+  redelivered for 7 days after the API upgrade) and hands it over as `amount`
+  and `currency: 'VND'`. `amount` without `currency`, or both names together, is
+  an error.
+- `ERROR_CODES` holds 231 codes (27 new, among them
+  `banking.currency_unsupported`).
+
+### Upgrade order
+
+- Webhooks: this version reads both shapes, so deploy it before or after the API.
+  rc.1 and 2.x find no `amount_vnd` in an event of API 0.12 or later.
+- REST calls: rc.1 works only with an API before 0.12, this version only with
+  0.12 or later. Switch together with the API.
+
 ## [3.0.0-rc.1] - 2026-11-17
 
 The SDK now targets API v2 (the API-RS contract pinned at `v0.6.0` by
@@ -62,6 +112,8 @@ v2; `https://api.bankapi.vn` serves it from the v2 cutover.
   `lastAttemptAt`, `autoDisabledAt`, `createdAt`, `updatedAt`.
 
 ### Migrating from 2.x
+
+The money names in this table are those of rc.1; rc.2 above renames them again.
 
 | 2.x                                                   | 3.0                                                       |
 | ----------------------------------------------------- | --------------------------------------------------------- |
