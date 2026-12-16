@@ -52,13 +52,13 @@ describe('openapi spec lock', () => {
     for (const path of Object.keys(spec.paths)) {
       expect(path.startsWith('/v2/'), `path ${path} is outside /v2/`).toBe(true);
     }
-    expect(spec['x-error-code-registry']).toHaveLength(204);
+    expect(spec['x-error-code-registry']).toHaveLength(231);
     expect(Object.keys(spec.webhooks)).toHaveLength(13);
   });
 
-  // Holds for the v0.8.0 pin only; the next pin updates both constants in its sync-spec commit.
-  it('pins the v0.8.0 commits, not the tag objects', () => {
-    expect(lock.apirs_ref).toBe('9b5d62670f13f31a08f46fab3f7680e46d93a914');
-    expect(lock.kitrs_ref).toBe('5f47621ef439ee2435c6065ece70b3537db66ce0');
+  // Holds for this pin only (v0.13 before its tag); the next pin updates both constants in its sync-spec commit.
+  it('pins the v0.13 commits, not tag objects', () => {
+    expect(lock.apirs_ref).toBe('adbcaa854080ce0bb62f9e4b5f7fada3030e1048');
+    expect(lock.kitrs_ref).toBe('f815aa08892c79938e57b8923770e0d0e43dcde0');
   });
 });

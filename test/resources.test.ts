@@ -1,5 +1,6 @@
 import { inspect } from 'node:util';
 import { describe, expect, it } from 'vitest';
+import { MalformedResponseError } from '../src/errors.js';
 import {
   toBankingSummary,
   toConnection,
@@ -14,16 +15,22 @@ import {
 
 describe('mappers are forward compatible', () => {
   it('ignores unknown fields instead of throwing', () => {
-    const tx = toTransaction({ id: 'tx_1', amount_vnd: 1000, brand_new_field: 'whatever' });
+    const tx = toTransaction({
+      id: 'tx_1',
+      amount: 1000,
+      currency: 'VND',
+      brand_new_field: 'whatever',
+    });
     expect(tx.id).toBe('tx_1');
-    expect(tx.amountVnd).toBe(1000);
+    expect(tx.amount).toBe(1000);
     expect('brand_new_field' in tx).toBe(false);
   });
 
-  it('fills defaults when fields are missing', () => {
-    expect(toTransaction({})).toEqual({
+  it('fills defaults when fields other than the money are missing', () => {
+    expect(toTransaction({ amount: 1, currency: 'VND' })).toEqual({
       id: '',
-      amountVnd: 0,
+      amount: 1,
+      currency: 'VND',
       direction: '',
       bankCode: '',
       bankRef: '',
@@ -48,7 +55,8 @@ describe('toTransaction', () => {
     expect(
       toTransaction({
         id: 'btx_1',
-        amount_vnd: 50000,
+        amount: 50000,
+        currency: 'VND',
         direction: 'credit',
         bank_code: 'MB',
         bank_ref: 'FT123',
@@ -67,7 +75,8 @@ describe('toTransaction', () => {
       }),
     ).toEqual({
       id: 'btx_1',
-      amountVnd: 50000,
+      amount: 50000,
+      currency: 'VND',
       direction: 'credit',
       bankCode: 'MB',
       bankRef: 'FT123',
@@ -87,10 +96,11 @@ describe('toTransaction', () => {
   });
 
   it('toTransaction maps absent nullable fields to null', () => {
-    const absent = toTransaction({ id: 'btx_1', amount_vnd: 1 });
+    const absent = toTransaction({ id: 'btx_1', amount: 1, currency: 'VND' });
     const nulled = toTransaction({
       id: 'btx_1',
-      amount_vnd: 1,
+      amount: 1,
+      currency: 'VND',
       match_status: null,
       matched_intent_id: null,
       matched_at: null,
@@ -106,8 +116,20 @@ describe('toTransaction', () => {
     }
   });
 
-  it('reads only amount_vnd, never the 2.x amount key', () => {
-    expect(toTransaction({ amount: 50000 }).amountVnd).toBe(0);
+  it('keeps a currency other than VND, so it never equals a VND order', () => {
+    const tx = toTransaction({ id: 'btx_1', amount: 50000, currency: 'USD' });
+    expect(tx.amount).toBe(50000);
+    expect(tx.currency).toBe('USD');
+  });
+
+  it.each([
+    ['the old shape', { amount_vnd: 50000 }],
+    ['amount without currency', { amount: 50000 }],
+    ['currency without amount', { currency: 'VND' }],
+    ['a currency that is no code', { amount: 50000, currency: 'vnd' }],
+    ['an amount that is no integer', { amount: '50000', currency: 'VND' }],
+  ])('throws on %s instead of reading 0', (_name, raw) => {
+    expect(() => toTransaction({ id: 'btx_1', ...raw })).toThrow(MalformedResponseError);
   });
 });
 
@@ -166,38 +188,41 @@ describe('toConnection', () => {
 });
 
 describe('toBankingSummary', () => {
-  it('toBankingSummary reads the *_vnd totals', () => {
+  const money = { currency: 'VND', credit_total: 7, credit_matched_total: 4, debit_total: 1 };
+
+  it('reads the totals and the one currency they are in', () => {
     const summary = toBankingSummary({
+      ...money,
       count: 4,
-      credit_total_vnd: 7,
-      credit_matched_total_vnd: 4,
-      debit_total_vnd: 1,
       from: '2026-11-01',
       to: '2026-11-17',
       match_counts: { matched: 3, unmatched: 1 },
-      prev: { count: 2, credit_total_vnd: 5 },
-      days: [{ date: '2026-11-17', credit_total_vnd: 7 }],
-      connections: [{ id: 'bcn_1' }],
+      prev: { count: 2, credit_total: 5 },
+      days: [{ day: '2026-11-17', credit_total: 7 }],
+      connections: [{ connection_id: 'bcn_1' }],
     });
     expect(summary.count).toBe(4);
-    expect(summary.creditTotalVnd).toBe(7);
-    expect(summary.creditMatchedTotalVnd).toBe(4);
-    expect(summary.debitTotalVnd).toBe(1);
+    expect(summary.currency).toBe('VND');
+    expect(summary.creditTotal).toBe(7);
+    expect(summary.creditMatchedTotal).toBe(4);
+    expect(summary.debitTotal).toBe(1);
     expect(summary.matchCounts).toEqual({ matched: 3, unmatched: 1 });
-    expect(summary.prev).toEqual({ count: 2, credit_total_vnd: 5 });
-    expect(summary.days).toEqual([{ date: '2026-11-17', credit_total_vnd: 7 }]);
-    expect(summary.connections).toEqual([{ id: 'bcn_1' }]);
+    expect(summary.prev).toEqual({ count: 2, credit_total: 5 });
+    expect(summary.days).toEqual([{ day: '2026-11-17', credit_total: 7 }]);
+    expect(summary.connections).toEqual([{ connection_id: 'bcn_1' }]);
   });
 
-  it('reads only the *_vnd totals, never the 2.x keys', () => {
-    const summary = toBankingSummary({ credit_total: 9, credit_matched_total: 9, debit_total: 9 });
-    expect(summary.creditTotalVnd).toBe(0);
-    expect(summary.creditMatchedTotalVnd).toBe(0);
-    expect(summary.debitTotalVnd).toBe(0);
+  it('throws on the old *_vnd totals and on totals without a currency', () => {
+    expect(() =>
+      toBankingSummary({ credit_total_vnd: 9, credit_matched_total_vnd: 9, debit_total_vnd: 9 }),
+    ).toThrow(MalformedResponseError);
+    expect(() => toBankingSummary({ ...money, currency: undefined })).toThrow(
+      MalformedResponseError,
+    );
   });
 
   it('defaults nested aggregates to empty containers', () => {
-    const summary = toBankingSummary({});
+    const summary = toBankingSummary(money);
     expect(summary.matchCounts).toEqual({});
     expect(summary.prev).toEqual({});
     expect(summary.days).toEqual([]);
@@ -210,23 +235,24 @@ describe('toConnectionsSummary', () => {
     const summary = toConnectionsSummary({
       from: '2026-11-01',
       to: '2026-11-17',
-      connections: [{ id: 'bcn_1', today_credit_vnd: 3 }],
+      connections: [{ connection_id: 'bcn_1', currency: 'VND', today_credit: 3 }],
     });
     expect(summary).toEqual({
       from: '2026-11-01',
       to: '2026-11-17',
-      connections: [{ id: 'bcn_1', today_credit_vnd: 3 }],
+      connections: [{ connection_id: 'bcn_1', currency: 'VND', today_credit: 3 }],
     });
   });
 });
 
 describe('toPaymentIntent', () => {
-  it('toPaymentIntent maps expected_amount_vnd, created_at and matched_at', () => {
+  it('toPaymentIntent maps expected_amount, currency, created_at and matched_at', () => {
     expect(
       toPaymentIntent({
         id: 'bpi_1',
         code: 'PN-42',
-        expected_amount_vnd: 99000,
+        expected_amount: 99000,
+        currency: 'VND',
         status: 'matched',
         matched_transaction_id: 'btx_1',
         matched_at: '2026-11-17T00:05:00Z',
@@ -236,7 +262,8 @@ describe('toPaymentIntent', () => {
     ).toEqual({
       id: 'bpi_1',
       code: 'PN-42',
-      expectedAmountVnd: 99000,
+      expectedAmount: 99000,
+      currency: 'VND',
       status: 'matched',
       matchedTransactionId: 'btx_1',
       matchedAt: '2026-11-17T00:05:00Z',
@@ -245,11 +272,19 @@ describe('toPaymentIntent', () => {
     });
   });
 
-  it('maps an unmatched intent to null match fields and ignores the 2.x amount key', () => {
-    const intent = toPaymentIntent({ id: 'bpi_1', expected_amount: 99000 });
-    expect(intent.expectedAmountVnd).toBe(0);
+  it('maps an unmatched intent to null match fields', () => {
+    const intent = toPaymentIntent({ id: 'bpi_1', expected_amount: 99000, currency: 'VND' });
     expect(intent.matchedTransactionId).toBeNull();
     expect(intent.matchedAt).toBeNull();
+  });
+
+  it('throws on expected_amount_vnd and on an amount without a currency', () => {
+    expect(() => toPaymentIntent({ id: 'bpi_1', expected_amount_vnd: 99000 })).toThrow(
+      MalformedResponseError,
+    );
+    expect(() => toPaymentIntent({ id: 'bpi_1', expected_amount: 99000 })).toThrow(
+      MalformedResponseError,
+    );
   });
 });
 
@@ -393,5 +428,48 @@ describe('toRotatedSecret', () => {
     for (const key of [Symbol.for('nodejs.util.inspect.custom'), 'toJSON'] as const) {
       expect(Object.getOwnPropertyDescriptor(rotated, key)?.enumerable).toBe(false);
     }
+  });
+});
+
+describe('money names removed in 3.0.0-rc.2', () => {
+  const tx = toTransaction({ amount: 1000, currency: 'VND' });
+  const intent = toPaymentIntent({ expected_amount: 1000, currency: 'VND' });
+  const summary = toBankingSummary({
+    currency: 'VND',
+    credit_total: 7,
+    credit_matched_total: 4,
+    debit_total: 1,
+    prev: { credit_total: 5 },
+    days: [{ credit_total: 7 }],
+    connections: [{ credit_total: 7 }],
+  });
+  const window = toConnectionsSummary({ connections: [{ currency: 'VND', today_credit: 3 }] })
+    .connections[0];
+
+  it.each([
+    ['amountVnd', tx, 'amount'],
+    ['expectedAmountVnd', intent, 'expectedAmount'],
+    ['creditTotalVnd', summary, 'creditTotal'],
+    ['creditMatchedTotalVnd', summary, 'creditMatchedTotal'],
+    ['debitTotalVnd', summary, 'debitTotal'],
+    ['credit_total_vnd', summary.prev, 'credit_total'],
+    ['debit_total_vnd', summary.days[0], 'debit_total'],
+    ['credit_total_vnd', summary.connections[0], 'credit_total'],
+    ['today_credit_vnd', window, 'today_credit'],
+    ['today_debit_vnd', window, 'today_debit'],
+    ['window_credit_vnd', window, 'window_credit'],
+    ['window_debit_vnd', window, 'window_debit'],
+  ])('reading %s throws and names the new field', (old, target, now) => {
+    const read = () => (target as unknown as Record<string, unknown>)[old];
+    expect(read).toThrow(`\`${old}\``);
+    expect(read).toThrow(`\`${now}\` and \`currency\``);
+    expect(Object.keys(target as object)).not.toContain(old);
+    expect(JSON.stringify(target)).not.toContain(old);
+  });
+
+  it('refuses an amount JSON.parse rounds', () => {
+    expect(() => toTransaction({ amount: 2 ** 53, currency: 'VND' })).toThrow(
+      MalformedResponseError,
+    );
   });
 });

@@ -1,9 +1,11 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { SignatureVerificationError } from './errors.js';
+import { MalformedEventError, SignatureVerificationError } from './errors.js';
+import { isCurrencyCode, withRemovedMoney } from './resources/coerce.js';
 import type { WebhookEnvelope } from './webhook-events.js';
 
 const DEFAULT_TOLERANCE = 300;
 const SECRET_PREFIX = 'whsec_';
+const MONEY_EVENTS = ['banking.credit', 'banking.debit', 'banking.payment_matched'];
 
 /** The delivery a verified request came from. webhookId is the dedupe key. */
 export interface VerifiedDelivery {
@@ -84,6 +86,7 @@ export function verifySignature(
 /**
  * Verifies a BankAPI webhook and parses its envelope v2. An event type this
  * SDK does not know is returned as an UnknownWebhookEnvelope, never an error.
+ * A banking event whose money cannot be read throws MalformedEventError.
  */
 export function constructEvent(
   payload: string | Buffer,
@@ -117,7 +120,36 @@ function parseEnvelope(raw: string): WebhookEnvelope {
   ) {
     throw new SignatureVerificationError('signed payload is not a webhook envelope');
   }
+  if (MONEY_EVENTS.includes(e.type)) {
+    return {
+      ...e,
+      data: withMoney(`${e.type} ${e.id}`, e.data as Record<string, unknown>),
+    } as WebhookEnvelope;
+  }
   return e as unknown as WebhookEnvelope;
+}
+
+/**
+ * The API's own rule for an event's money: `amount` with `currency`, or the `amount_vnd`
+ * of an event stored before API 0.12, which is always VND and is handed over in the new
+ * shape. Anything else is an error, never a guess.
+ */
+function withMoney(event: string, data: Record<string, unknown>): Record<string, unknown> {
+  const refuse = (why: string) => new MalformedEventError(`${event}: ${why}`);
+  const old = 'amount_vnd' in data;
+  if (old && 'amount' in data) throw refuse('both `amount` and `amount_vnd`');
+  if (old && 'currency' in data) throw refuse('`currency` beside the old `amount_vnd`');
+
+  const { amount_vnd: vnd, ...rest } = data;
+  const money = old ? { amount: vnd, currency: 'VND' } : data;
+  if (!Number.isSafeInteger(money.amount) || (money.amount as number) <= 0) {
+    throw refuse('the amount is not a positive integer up to 2^53-1');
+  }
+  if (!isCurrencyCode(money.currency)) throw refuse('no ISO 4217 `currency` beside `amount`');
+  return withRemovedMoney(
+    { ...rest, amount: money.amount, currency: money.currency },
+    { amount_vnd: 'amount' },
+  );
 }
 
 function normalizeHeaders(headers: HeaderBag): Map<string, string> {

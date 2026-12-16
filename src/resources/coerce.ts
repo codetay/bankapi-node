@@ -1,6 +1,9 @@
+import { MalformedResponseError } from '../errors.js';
+
 /**
  * Lenient coercion helpers. Every mapper reads only the fields it knows and
  * ignores the rest, so a server that adds a field never breaks a consumer.
+ * Money is the exception: `minorUnits` and `currencyCode` throw, never default.
  */
 
 export function str(value: unknown): string {
@@ -51,4 +54,45 @@ export function numRecord(value: unknown): Record<string, number> {
   const out: Record<string, number> = {};
   for (const [key, raw] of Object.entries(record(value))) out[key] = num(raw);
   return out;
+}
+
+const CURRENCY = /^[A-Z]{3}$/;
+
+export function isCurrencyCode(value: unknown): value is string {
+  return typeof value === 'string' && CURRENCY.test(value);
+}
+
+/**
+ * Makes a read of a money field removed in 3.0.0-rc.2 throw. It would read `undefined`
+ * otherwise, and `undefined < total` is false: an underpaid order would pass for paid.
+ * The getters are not enumerable, so spread, JSON, logs and deep-equal never meet them.
+ */
+export function withRemovedMoney<T extends object>(target: T, removed: Record<string, string>): T {
+  for (const [old, now] of Object.entries(removed)) {
+    Object.defineProperty(target, old, {
+      enumerable: false,
+      get() {
+        throw new Error(
+          `\`${old}\` was removed in @codetay/bankapi-node 3.0.0: read \`${now}\` and \`currency\`, and compare both`,
+        );
+      },
+    });
+  }
+  return target;
+}
+
+/** An amount in minor units of the currency beside it, and one JSON.parse has not rounded. */
+export function minorUnits(raw: Record<string, unknown>, key: string): number {
+  const value = raw[key];
+  if (!Number.isSafeInteger(value)) {
+    throw new MalformedResponseError(200, `response has no safe integer \`${key}\``);
+  }
+  return value as number;
+}
+
+export function currencyCode(raw: Record<string, unknown>): string {
+  if (!isCurrencyCode(raw.currency)) {
+    throw new MalformedResponseError(200, 'response has no ISO 4217 `currency`');
+  }
+  return raw.currency;
 }

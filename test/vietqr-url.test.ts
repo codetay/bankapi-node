@@ -8,7 +8,8 @@ const BASE_URL = 'http://localhost:59080';
 const intent = toPaymentIntent({
   id: 'bpi_1',
   code: 'NODE1794925093',
-  expected_amount_vnd: 50000,
+  expected_amount: 50000,
+  currency: 'VND',
   status: 'pending',
 });
 
@@ -24,6 +25,11 @@ describe('vietqrUrl', () => {
     expect(vietqrUrl(BASE_URL, conn, intent)).toBe(
       'http://localhost:59080/qr/vietqr.png?bin=970448&account=0123456789&amount=50000&memo=NODE1794925093',
     );
+  });
+
+  it('hides the QR for an amount that is not VND: a VietQR carries no currency', () => {
+    const conn = toConnection({ id: 'bcn_ocb', bin: '970448', account_number: '0123456789' });
+    expect(vietqrUrl(BASE_URL, conn, { ...intent, currency: 'USD' })).toBeNull();
   });
 
   it('hides the QR when the connection has no bin', () => {

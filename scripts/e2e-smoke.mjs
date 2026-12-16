@@ -216,7 +216,11 @@ async function main() {
   try {
     // Intent
     const code = `NODE${Math.floor(Date.now() / 1000)}`;
-    const intent = await client.banking.createPaymentIntent({ code, expectedAmountVnd: amount });
+    const intent = await client.banking.createPaymentIntent({
+      code,
+      expectedAmount: amount,
+      currency: 'VND',
+    });
     if (intent.status !== 'pending') fail('intent', `${intent.id} status=${intent.status}`);
     pass('intent', `${intent.id} code=${code} status=pending`);
 
@@ -288,13 +292,19 @@ async function main() {
     const event = await waitFor('F4 receiver', wait, `banking.credit of ${tx}`, () =>
       received.find(creditOf),
     );
-    if (event.api_version !== '2' || event.data.amount_vnd !== amount || !tx.startsWith('btx_')) {
+    const { amount: paid, currency } = event.data;
+    if (
+      event.api_version !== '2' ||
+      paid !== amount ||
+      currency !== 'VND' ||
+      !tx.startsWith('btx_')
+    ) {
       fail(
         'F4 receiver',
-        `api_version=${event.api_version} amount_vnd=${event.data.amount_vnd} transaction_id=${tx}`,
+        `api_version=${event.api_version} amount=${paid} currency=${currency} transaction_id=${tx}`,
       );
     }
-    pass('F4 receiver', `type=banking.credit api_version=2 amount_vnd=${amount} ${tx}`);
+    pass('F4 receiver', `type=banking.credit api_version=2 amount=${amount} currency=VND ${tx}`);
 
     // F4: the delivery log shows it succeeded.
     const delivery = await waitFor(

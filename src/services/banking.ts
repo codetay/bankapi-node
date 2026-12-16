@@ -15,6 +15,12 @@ import type { QueryValue, Transport } from '../transport.js';
 import { items, nextCursor } from './list.js';
 
 export interface SummaryOptions {
+  /** ISO 4217, e.g. `VND`: only the transactions in this currency are summed. */
+  currency: string;
+  days?: number;
+}
+
+export interface ConnectionsSummaryOptions {
   days?: number;
 }
 
@@ -43,8 +49,10 @@ export interface PaymentIntentListOptions {
 
 export interface CreatePaymentIntentInput {
   code: string;
-  /** Whole VND. */
-  expectedAmountVnd: number;
+  /** The exact amount, in minor units of `currency` (whole VND for `VND`). */
+  expectedAmount: number;
+  /** ISO 4217; a currency the bank feeds do not take is 422 `banking.currency_unsupported`. */
+  currency: string;
   /** Intent TTL in seconds; omit for the server default. */
   expiresInSecs?: number;
 }
@@ -57,9 +65,12 @@ export interface CreatePaymentIntentOptions {
 export class BankingService {
   constructor(private readonly transport: Transport) {}
 
-  async summary(options: SummaryOptions = {}): Promise<BankingSummary> {
+  async summary(options: SummaryOptions): Promise<BankingSummary> {
     return toBankingSummary(
-      await this.transport.request('GET', '/bank-transactions/summary', { days: options.days }),
+      await this.transport.request('GET', '/bank-transactions/summary', {
+        currency: options.currency,
+        days: options.days,
+      }),
     );
   }
 
@@ -75,7 +86,7 @@ export class BankingService {
     );
   }
 
-  async connectionsSummary(options: SummaryOptions = {}): Promise<ConnectionsSummary> {
+  async connectionsSummary(options: ConnectionsSummaryOptions = {}): Promise<ConnectionsSummary> {
     return toConnectionsSummary(
       await this.transport.request('GET', '/bank-connections/summary', { days: options.days }),
     );
@@ -141,7 +152,8 @@ export class BankingService {
   ): Promise<PaymentIntent> {
     const body: Record<string, unknown> = {
       code: input.code,
-      expected_amount_vnd: input.expectedAmountVnd,
+      expected_amount: input.expectedAmount,
+      currency: input.currency,
     };
     if (input.expiresInSecs !== undefined) body.expires_in_secs = input.expiresInSecs;
 
