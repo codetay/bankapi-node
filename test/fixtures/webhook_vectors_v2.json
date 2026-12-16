@@ -12,50 +12,50 @@
   "tolerance_seconds": 300,
   "vectors": [
     {
-      "body": "{\"id\":\"0b6f3c1e-0000-4000-8000-000000000001\",\"type\":\"banking.credit\",\"api_version\":\"2\",\"created_at\":\"2026-09-24T01:02:03Z\",\"org_id\":\"01a0a592-0000-7000-8000-000000000001\",\"data\":{\"amount_vnd\":2500000,\"bank\":\"ocb\",\"bank_ref\":\"FT26267000001\",\"description\":\"DH1245 CK cho A & B <shop> thanh toán đơn hàng\",\"transaction_date\":\"2026-09-24T01:02:03Z\",\"transaction_id\":\"btx_0b6f3c1e000040008000000000000001\",\"va_number\":\"XXP0001\"}}",
+      "body": "{\"id\":\"0b6f3c1e-0000-4000-8000-000000000001\",\"type\":\"banking.credit\",\"api_version\":\"2\",\"created_at\":\"2026-09-24T01:02:03Z\",\"org_id\":\"01a0a592-0000-7000-8000-000000000001\",\"data\":{\"amount\":2500000,\"bank\":\"ocb\",\"bank_ref\":\"FT26267000001\",\"currency\":\"VND\",\"description\":\"DH1245 CK cho A & B <shop> thanh toán đơn hàng\",\"transaction_date\":\"2026-09-24T01:02:03Z\",\"transaction_id\":\"btx_0b6f3c1e000040008000000000000001\",\"va_number\":\"XXP0001\"}}",
       "msg_id": "6066b714-11de-536c-a821-4f115879aeb1",
       "name": "banking.credit",
-      "note": "The one type a payment receiver records: data.amount_vnd, exact.",
+      "note": "The one type a payment receiver records: data.amount in minor units of data.currency, exact.",
       "secret": "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
-      "signature_header": "v1,I+zmjfSrEbaS4K+1uGnC5JVfvkNk7HDCJjitBfleNXs=",
+      "signature_header": "v1,cozaoIYPKdFttnAHtELfqFCRlOlr2fcbzUT3bmKPmko=",
       "timestamp": "1790211725"
     },
     {
-      "body": "{\"id\":\"0b6f3c1e-0000-4000-8000-000000000001\",\"type\":\"banking.credit\",\"api_version\":\"2\",\"created_at\":\"2026-09-24T01:02:03Z\",\"org_id\":\"01a0a592-0000-7000-8000-000000000001\",\"data\":{\"amount_vnd\":2500000,\"bank\":\"ocb\",\"bank_ref\":\"FT26267000001\",\"description\":\"DH1245 CK cho A & B <shop> thanh toán đơn hàng\",\"transaction_date\":\"2026-09-24T01:02:03Z\",\"transaction_id\":\"btx_0b6f3c1e000040008000000000000001\",\"va_number\":\"XXP0001\"}}",
+      "body": "{\"id\":\"0b6f3c1e-0000-4000-8000-000000000001\",\"type\":\"banking.credit\",\"api_version\":\"2\",\"created_at\":\"2026-09-24T01:02:03Z\",\"org_id\":\"01a0a592-0000-7000-8000-000000000001\",\"data\":{\"amount\":2500000,\"bank\":\"ocb\",\"bank_ref\":\"FT26267000001\",\"currency\":\"VND\",\"description\":\"DH1245 CK cho A & B <shop> thanh toán đơn hàng\",\"transaction_date\":\"2026-09-24T01:02:03Z\",\"transaction_id\":\"btx_0b6f3c1e000040008000000000000001\",\"va_number\":\"XXP0001\"}}",
       "msg_id": "6066b714-11de-536c-a821-4f115879aeb1",
       "name": "banking.credit.rotating",
       "note": "Two signatures: secret first, previous_secret second; either one verifies.",
       "previous_secret": "whsec_ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8=",
       "secret": "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
-      "signature_header": "v1,I+zmjfSrEbaS4K+1uGnC5JVfvkNk7HDCJjitBfleNXs= v1,/GpYK6oHHLWINLE/oyUY8j3qxKdN+O0o8y05JlCU1gc=",
+      "signature_header": "v1,cozaoIYPKdFttnAHtELfqFCRlOlr2fcbzUT3bmKPmko= v1,FEaSO7lHZCkZIRFKn4AyFGI+yVUeoQwAzDNxHxJ5wiI=",
       "timestamp": "1790211725"
     },
     {
-      "body": "{\"id\":\"0b6f3c1e-0000-4000-8000-000000000001\",\"type\":\"banking.credit\",\"api_version\":\"2\",\"created_at\":\"2026-09-24T01:02:03Z\",\"org_id\":\"01a0a592-0000-7000-8000-000000000001\",\"data\":{\"amount_vnd\":9007199254740993,\"bank\":\"ocb\",\"bank_ref\":\"FT26267000001\",\"description\":\"DH1245 CK cho A & B <shop> thanh toán đơn hàng\",\"transaction_date\":\"2026-09-24T01:02:03Z\",\"transaction_id\":\"btx_0b6f3c1e000040008000000000000001\",\"va_number\":\"XXP0001\"}}",
+      "body": "{\"id\":\"0b6f3c1e-0000-4000-8000-000000000001\",\"type\":\"banking.credit\",\"api_version\":\"2\",\"created_at\":\"2026-09-24T01:02:03Z\",\"org_id\":\"01a0a592-0000-7000-8000-000000000001\",\"data\":{\"amount\":9007199254740993,\"bank\":\"ocb\",\"bank_ref\":\"FT26267000001\",\"currency\":\"VND\",\"description\":\"DH1245 CK cho A & B <shop> thanh toán đơn hàng\",\"transaction_date\":\"2026-09-24T01:02:03Z\",\"transaction_id\":\"btx_0b6f3c1e000040008000000000000001\",\"va_number\":\"XXP0001\"}}",
       "msg_id": "6066b714-11de-536c-a821-4f115879aeb1",
       "name": "banking.credit.amount_above_2_pow_53",
-      "note": "data.amount_vnd must be read as the exact integer 9007199254740993.",
+      "note": "data.amount must be read as the exact integer 9007199254740993.",
       "secret": "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
-      "signature_header": "v1,5LPWmSDker56yMH5kNGa9HKKQHYG/XBF/4RSbIk7JYM=",
+      "signature_header": "v1,vLfL37iArXnWHfNcmMMI+Ivw/qgCVAnV7jQoB3H3Wp0=",
       "timestamp": "1790211725"
     },
     {
-      "body": "{\"id\":\"0b6f3c1e-0000-4000-8000-000000000002\",\"type\":\"banking.debit\",\"api_version\":\"2\",\"created_at\":\"2026-09-24T01:02:03Z\",\"org_id\":\"01a0a592-0000-7000-8000-000000000001\",\"data\":{\"amount_vnd\":150000,\"bank\":\"mb\",\"bank_ref\":\"FT26267000002\",\"description\":\"Tra tien hang NCC\",\"transaction_date\":\"2026-09-24T01:02:03Z\",\"transaction_id\":\"btx_0b6f3c1e000040008000000000000002\"}}",
+      "body": "{\"id\":\"0b6f3c1e-0000-4000-8000-000000000002\",\"type\":\"banking.debit\",\"api_version\":\"2\",\"created_at\":\"2026-09-24T01:02:03Z\",\"org_id\":\"01a0a592-0000-7000-8000-000000000001\",\"data\":{\"amount\":150000,\"bank\":\"mb\",\"bank_ref\":\"FT26267000002\",\"currency\":\"VND\",\"description\":\"Tra tien hang NCC\",\"transaction_date\":\"2026-09-24T01:02:03Z\",\"transaction_id\":\"btx_0b6f3c1e000040008000000000000002\"}}",
       "msg_id": "b6fe4965-a4da-5648-b8bc-4e1e816e6c7c",
       "name": "banking.debit",
       "note": "Money out of the account; opt-in, delivered only to a connector naming it.",
       "secret": "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
-      "signature_header": "v1,wJfcGoFmUlxEbt8+2+ASRKi9CfngIjI1h5QtClRHyks=",
+      "signature_header": "v1,JSMTHo1DuI5ucjqUXmKxNatSIK+L3Tdr8olQQNz/ME8=",
       "timestamp": "1790211725"
     },
     {
-      "body": "{\"id\":\"0b6f3c1e-0000-4000-8000-000000000003\",\"type\":\"banking.payment_matched\",\"api_version\":\"2\",\"created_at\":\"2026-09-24T01:02:03Z\",\"org_id\":\"01a0a592-0000-7000-8000-000000000001\",\"data\":{\"amount_vnd\":2500000,\"code\":\"DH1245\",\"intent_id\":\"bpi_0b6f3c1e0000400080000000000000b1\",\"transaction_id\":\"btx_0b6f3c1e000040008000000000000001\"}}",
+      "body": "{\"id\":\"0b6f3c1e-0000-4000-8000-000000000003\",\"type\":\"banking.payment_matched\",\"api_version\":\"2\",\"created_at\":\"2026-09-24T01:02:03Z\",\"org_id\":\"01a0a592-0000-7000-8000-000000000001\",\"data\":{\"amount\":2500000,\"code\":\"DH1245\",\"currency\":\"VND\",\"intent_id\":\"bpi_0b6f3c1e0000400080000000000000b1\",\"transaction_id\":\"btx_0b6f3c1e000040008000000000000001\"}}",
       "msg_id": "0552f445-8315-53d9-a98b-449f08789d5e",
       "must_ignore": true,
       "name": "banking.payment_matched",
       "note": "The credit of case banking.credit matched a payment intent: the same data.transaction_id under another envelope id. Record the payment once, from banking.credit.",
       "secret": "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
-      "signature_header": "v1,6uhn7E8vwQ6ls/K70MSw1AVYrsPZRheP0Oum72DJQj4=",
+      "signature_header": "v1,5W63xohoqJgxf8Irp9w01Cg0oBHG6lre1lmYtcaGJSw=",
       "timestamp": "1790211725"
     },
     {
@@ -68,13 +68,13 @@
       "timestamp": "1790211725"
     },
     {
-      "body": "{\"id\":\"4a59a7b8-9120-5c20-9975-807914a610b0\",\"type\":\"flow.output\",\"api_version\":\"2\",\"created_at\":\"2026-09-24T01:02:03Z\",\"org_id\":\"01a0a592-0000-7000-8000-000000000001\",\"data\":{\"amount_vnd\":2500000,\"order\":\"DH1245\",\"paid\":true},\"trigger\":{\"id\":\"0b6f3c1e-0000-4000-8000-000000000001\",\"type\":\"banking.credit\",\"flow_id\":\"5f1e0000-0000-4000-8000-000000000001\"}}",
+      "body": "{\"id\":\"4a59a7b8-9120-5c20-9975-807914a610b0\",\"type\":\"flow.output\",\"api_version\":\"2\",\"created_at\":\"2026-09-24T01:02:03Z\",\"org_id\":\"01a0a592-0000-7000-8000-000000000001\",\"data\":{\"amount\":2500000,\"currency\":\"VND\",\"order\":\"DH1245\",\"paid\":true},\"trigger\":{\"id\":\"0b6f3c1e-0000-4000-8000-000000000001\",\"type\":\"banking.credit\",\"flow_id\":\"5f1e0000-0000-4000-8000-000000000001\"}}",
       "msg_id": "60733065-e149-5f0e-bf2a-2a56b4aeae4e",
       "must_ignore": true,
       "name": "flow.output",
       "note": "A flow built data from the credit of case banking.credit; trigger names it. Never a payment, whatever trigger.type or data holds.",
       "secret": "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
-      "signature_header": "v1,BLud1bIp28Z6HUhG7thXkRLlrcBOfacwHfr2PD3QtA0=",
+      "signature_header": "v1,faJ/n7wAoVIc0EBTTZD6zAZr6sBWOIXpu550LzJ0cE4=",
       "timestamp": "1790211725"
     },
     {

@@ -12,11 +12,14 @@ interface EnvelopeBase<T extends string> {
 }
 
 export interface BankingCreditWebhookData {
-  amount_vnd: number;
+  /** Minor units of `currency`, positive. */
+  amount: number;
   /** `ocb`, `mb` or `klb`. */
   bank: string;
   /** The bank's reference of the transaction. */
   bank_ref: string;
+  /** ISO 4217. */
+  currency: string;
   /** The payer's text, as the bank sent it: untrusted. */
   description: string;
   /** The bank's time of the transaction, in UTC to the second. */
@@ -28,11 +31,14 @@ export interface BankingCreditWebhookData {
 }
 
 export interface BankingDebitWebhookData {
-  amount_vnd: number;
+  /** Minor units of `currency`, positive. */
+  amount: number;
   /** `ocb`, `mb` or `klb`. */
   bank: string;
   /** The bank's reference of the transaction. */
   bank_ref: string;
+  /** ISO 4217. */
+  currency: string;
   /** The bank's text of the transaction: untrusted. */
   description: string;
   /** The bank's time of the transaction, in UTC to the second. */
@@ -42,9 +48,12 @@ export interface BankingDebitWebhookData {
 }
 
 export interface BankingPaymentMatchedWebhookData {
-  amount_vnd: number;
+  /** Minor units of `currency`, positive. */
+  amount: number;
   /** The intent's code. */
   code: string;
+  /** ISO 4217. */
+  currency: string;
   /** `bpi_…`, the payment intent settled. */
   intent_id: string;
   /** `btx_…`, the credit that settled it: the `transaction_id` of its `banking.credit`. */

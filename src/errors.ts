@@ -72,8 +72,9 @@ export class ConnectionError extends BankApiError {
 
 /**
  * A 2xx response whose body is not a JSON object (e.g. an HTML page from a
- * proxy or captive portal). Raised instead of silently returning empty data;
- * status carries the actual 2xx status code.
+ * proxy or captive portal), or whose money cannot be read (status 200: an API
+ * older than 0.12 answers `*_vnd` fields). Raised instead of silently returning
+ * empty data; otherwise status carries the actual 2xx status code.
  */
 export class MalformedResponseError extends BankApiError {
   constructor(status: number, detail: string) {
@@ -86,6 +87,18 @@ export class SignatureVerificationError extends Error {
   constructor(message: string) {
     super(message);
     this.name = 'SignatureVerificationError';
+  }
+}
+
+/**
+ * A verified banking event whose money cannot be read: `amount` without `currency`, both
+ * `amount` and `amount_vnd`, or a value of the wrong kind. Not a signature failure: answer
+ * 5xx so BankAPI retries, and never guess the amount.
+ */
+export class MalformedEventError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'MalformedEventError';
   }
 }
 

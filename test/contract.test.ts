@@ -112,7 +112,8 @@ describeContract(
   {
     BankTransaction: [
       'id',
-      'amount_vnd',
+      'amount',
+      'currency',
       'direction',
       'bank_code',
       'bank_ref',
@@ -148,9 +149,10 @@ describeContract(
     BankCapabilities: ['supports_balance', 'supports_debit'],
     TransactionSummary: [
       'count',
-      'credit_total_vnd',
-      'credit_matched_total_vnd',
-      'debit_total_vnd',
+      'currency',
+      'credit_total',
+      'credit_matched_total',
+      'debit_total',
       'from',
       'to',
       'match_counts',
@@ -162,14 +164,15 @@ describeContract(
     PaymentIntent: [
       'id',
       'code',
-      'expected_amount_vnd',
+      'expected_amount',
+      'currency',
       'status',
       'matched_transaction_id',
       'matched_at',
       'expires_at',
       'created_at',
     ],
-    PaymentIntentCreate: ['code', 'expected_amount_vnd', 'expires_in_secs'],
+    PaymentIntentCreate: ['code', 'expected_amount', 'currency', 'expires_in_secs'],
     TransactionMatch: ['intent_id'],
   },
 );

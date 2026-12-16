@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { describe, expect, it, vi } from 'vitest';
+import { MalformedEventError } from '../src/errors.js';
 import { bankapiWebhook, type WebhookRequest } from '../src/express.js';
 
 const SECRET = 'whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=';
@@ -14,7 +15,8 @@ const BODY = JSON.stringify({
   org_id: '01a0a592-0000-7000-8000-000000000001',
   data: {
     transaction_id: 'btx_1',
-    amount_vnd: 50000,
+    amount: 50000,
+    currency: 'VND',
     bank: 'mb',
     bank_ref: 'R1',
     description: 'x',
@@ -100,7 +102,8 @@ describe('bankapiWebhook — accepted deliveries', () => {
       org_id: '01a0a592-0000-7000-8000-000000000001',
       data: {
         transaction_id: 'btx_1',
-        amount_vnd: 50000,
+        amount: 50000,
+        currency: 'VND',
         bank: 'mb',
         bank_ref: 'R1',
         description: 'x',
@@ -128,6 +131,16 @@ describe('bankapiWebhook — accepted deliveries', () => {
 });
 
 describe('bankapiWebhook — rejected deliveries', () => {
+  it('passes money it cannot read to the error handler, so the 500 makes BankAPI retry', async () => {
+    const body = BODY.replace('"currency":"VND",', '');
+    const req = makeReq(body, goodHeaders(body));
+    const res = makeRes();
+    const next = await run(req, res, { secret: SECRET, now });
+    expect(next).toHaveBeenCalledWith(expect.any(MalformedEventError));
+    expect(res.statusCode).toBe(0);
+    expect(req.bankapiEvent).toBeUndefined();
+  });
+
   it('answers 400 and never calls next when the signature is wrong', async () => {
     const req = makeReq(BODY, { ...goodHeaders(), 'webhook-signature': 'v1,deadbeef' });
     const res = makeRes();

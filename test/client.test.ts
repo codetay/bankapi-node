@@ -9,8 +9,8 @@ describe('construction', () => {
   it('accepts a bare API key and defaults to the production base URL', async () => {
     const stub = stubFetch([jsonResponse({})]);
     const client = new BankApi({ apiKey: 'bk_live_1', fetch: stub.fetch });
-    await client.banking.summary();
-    expect(stub.calls[0]!.url).toBe('https://api.bankapi.vn/v2/bank-transactions/summary');
+    await client.banking.connectionsSummary();
+    expect(stub.calls[0]!.url).toBe('https://api.bankapi.vn/v2/bank-connections/summary');
   });
 
   it('accepts the shorthand string form', () => {
@@ -61,8 +61,8 @@ describe('base URL safety', () => {
       baseUrl: 'https://sandbox.bankapi.vn/',
       fetch: stub.fetch,
     });
-    await client.banking.summary();
-    expect(stub.calls[0]!.url).toBe('https://sandbox.bankapi.vn/v2/bank-transactions/summary');
+    await client.banking.connectionsSummary();
+    expect(stub.calls[0]!.url).toBe('https://sandbox.bankapi.vn/v2/bank-connections/summary');
   });
 });
 
@@ -105,7 +105,7 @@ describe('option plumbing', () => {
   it('passes maxRetries through to the transport', async () => {
     const stub = stubFetch([jsonResponse({}, { status: 500 })]);
     const client = new BankApi({ apiKey: 'k', fetch: stub.fetch, maxRetries: 0 });
-    await client.banking.summary().catch(() => undefined);
+    await client.banking.connectionsSummary().catch(() => undefined);
     expect(stub.calls).toHaveLength(1);
   });
 });

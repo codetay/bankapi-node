@@ -1,5 +1,7 @@
 import {
   bool,
+  currencyCode,
+  minorUnits,
   num,
   numRecord,
   optNum,
@@ -16,8 +18,10 @@ import {
  */
 export interface Transaction {
   id: string;
-  /** Whole VND. Above 2^53 the JSON number is already rounded by JSON.parse. */
-  amountVnd: number;
+  /** Minor units of `currency` (whole VND for `VND`). Above 2^53 the JSON number is already rounded by JSON.parse. */
+  amount: number;
+  /** ISO 4217. Compare it along with `amount`: 50000 USD is not 50000 VND. */
+  currency: string;
   direction: string;
   bankCode: string;
   bankRef: string;
@@ -42,7 +46,8 @@ export type TransactionDetail = Transaction;
 export function toTransaction(raw: Record<string, unknown>): Transaction {
   return {
     id: str(raw.id),
-    amountVnd: num(raw.amount_vnd),
+    amount: minorUnits(raw, 'amount'),
+    currency: currencyCode(raw),
     direction: str(raw.direction),
     bankCode: str(raw.bank_code),
     bankRef: str(raw.bank_ref),
@@ -110,13 +115,15 @@ export function toConnection(raw: Record<string, unknown>): Connection {
 
 /**
  * GET /v2/bank-transactions/summary (schema TransactionSummary).
- * ponytail: nested aggregates stay raw (their keys are *_vnd snake_case); add typed shapes if devs ask.
+ * ponytail: nested aggregates stay raw (their keys are snake_case, their amounts in `currency`); add typed shapes if devs ask.
  */
 export interface BankingSummary {
   count: number;
-  creditTotalVnd: number;
-  creditMatchedTotalVnd: number;
-  debitTotalVnd: number;
+  /** ISO 4217, as asked: every amount here is in its minor units. */
+  currency: string;
+  creditTotal: number;
+  creditMatchedTotal: number;
+  debitTotal: number;
   from: string;
   to: string;
   matchCounts: Record<string, number>;
@@ -128,9 +135,10 @@ export interface BankingSummary {
 export function toBankingSummary(raw: Record<string, unknown>): BankingSummary {
   return {
     count: num(raw.count),
-    creditTotalVnd: num(raw.credit_total_vnd),
-    creditMatchedTotalVnd: num(raw.credit_matched_total_vnd),
-    debitTotalVnd: num(raw.debit_total_vnd),
+    currency: currencyCode(raw),
+    creditTotal: minorUnits(raw, 'credit_total'),
+    creditMatchedTotal: minorUnits(raw, 'credit_matched_total'),
+    debitTotal: minorUnits(raw, 'debit_total'),
     from: str(raw.from),
     to: str(raw.to),
     matchCounts: numRecord(raw.match_counts),
@@ -159,7 +167,10 @@ export function toConnectionsSummary(raw: Record<string, unknown>): ConnectionsS
 export interface PaymentIntent {
   id: string;
   code: string;
-  expectedAmountVnd: number;
+  /** Minor units of `currency`. */
+  expectedAmount: number;
+  /** ISO 4217. */
+  currency: string;
   status: string;
   matchedTransactionId: string | null;
   matchedAt: string | null;
@@ -171,7 +182,8 @@ export function toPaymentIntent(raw: Record<string, unknown>): PaymentIntent {
   return {
     id: str(raw.id),
     code: str(raw.code),
-    expectedAmountVnd: num(raw.expected_amount_vnd),
+    expectedAmount: minorUnits(raw, 'expected_amount'),
+    currency: currencyCode(raw),
     status: str(raw.status),
     matchedTransactionId: optStr(raw.matched_transaction_id),
     matchedAt: optStr(raw.matched_at),

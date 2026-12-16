@@ -18,6 +18,7 @@ export {
   AuthenticationError,
   BankApiError,
   ConnectionError,
+  MalformedEventError,
   MalformedResponseError,
   NotFoundError,
   PermissionError,
@@ -29,6 +30,7 @@ export {
 export { BankingService } from './services/banking.js';
 export type {
   ConnectionListOptions,
+  ConnectionsSummaryOptions,
   CreatePaymentIntentOptions,
   CreatePaymentIntentInput,
   PaymentIntentListOptions,
