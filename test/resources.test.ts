@@ -430,3 +430,46 @@ describe('toRotatedSecret', () => {
     }
   });
 });
+
+describe('money names removed in 3.0.0-rc.2', () => {
+  const tx = toTransaction({ amount: 1000, currency: 'VND' });
+  const intent = toPaymentIntent({ expected_amount: 1000, currency: 'VND' });
+  const summary = toBankingSummary({
+    currency: 'VND',
+    credit_total: 7,
+    credit_matched_total: 4,
+    debit_total: 1,
+    prev: { credit_total: 5 },
+    days: [{ credit_total: 7 }],
+    connections: [{ credit_total: 7 }],
+  });
+  const window = toConnectionsSummary({ connections: [{ currency: 'VND', today_credit: 3 }] })
+    .connections[0];
+
+  it.each([
+    ['amountVnd', tx, 'amount'],
+    ['expectedAmountVnd', intent, 'expectedAmount'],
+    ['creditTotalVnd', summary, 'creditTotal'],
+    ['creditMatchedTotalVnd', summary, 'creditMatchedTotal'],
+    ['debitTotalVnd', summary, 'debitTotal'],
+    ['credit_total_vnd', summary.prev, 'credit_total'],
+    ['debit_total_vnd', summary.days[0], 'debit_total'],
+    ['credit_total_vnd', summary.connections[0], 'credit_total'],
+    ['today_credit_vnd', window, 'today_credit'],
+    ['today_debit_vnd', window, 'today_debit'],
+    ['window_credit_vnd', window, 'window_credit'],
+    ['window_debit_vnd', window, 'window_debit'],
+  ])('reading %s throws and names the new field', (old, target, now) => {
+    const read = () => (target as unknown as Record<string, unknown>)[old];
+    expect(read).toThrow(`\`${old}\``);
+    expect(read).toThrow(`\`${now}\` and \`currency\``);
+    expect(Object.keys(target as object)).not.toContain(old);
+    expect(JSON.stringify(target)).not.toContain(old);
+  });
+
+  it('refuses an amount JSON.parse rounds', () => {
+    expect(() => toTransaction({ amount: 2 ** 53, currency: 'VND' })).toThrow(
+      MalformedResponseError,
+    );
+  });
+});

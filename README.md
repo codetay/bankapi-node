@@ -151,7 +151,8 @@ order in another currency is not paid by it, whatever the two numbers are.
 `banking.payment_matched` by the API's own rule. `amount` with `currency` is
 the shape of API 0.12 and later. An event stored before that upgrade is still
 redelivered for 7 days with `amount_vnd` alone, which means VND; you receive it
-as `amount` and `currency: 'VND'`, never as `amount_vnd`. Anything else
+as `amount` and `currency: 'VND'`. Reading `event.data.amount_vnd`, the name of
+3.0.0-rc.1, throws. Anything else
 (`amount` without `currency`, both names together, a value that is not a
 positive integer) throws `MalformedEventError`. It is not a signature failure:
 answer `5xx` so BankAPI retries, and look at the event.
@@ -184,12 +185,11 @@ this SDK was generated) parses as an `UnknownWebhookEnvelope` instead of
 throwing — check `isWebhookEvent` before narrowing, and fall back to
 `event.data` typed as `Record<string, unknown>` for anything else.
 
-`event.data` comes from `JSON.parse`, so an `amount` above
-`Number.MAX_SAFE_INTEGER` (2^53-1) loses precision the same way any other
-`JSON.parse` call would. The server guarantees exactness only up to that bound
-end to end, so this is a documented limit, not a bug: BankAPI amounts
-realistically never approach it. The same holds for `amount` on every
-resource the client returns.
+`event.data` comes from `JSON.parse`, which rounds a number above
+`Number.MAX_SAFE_INTEGER` (2^53-1). An amount that large throws
+`MalformedEventError` rather than reach you rounded; on a resource the client
+returns it throws `MalformedResponseError`. A real BankAPI amount never comes
+near it.
 
 Endpoint secrets are `whsec_<base64>`. `decodeSecret` accepts both the
 standard and the URL-safe base64 alphabets, padded or not.

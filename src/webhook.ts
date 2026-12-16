@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { MalformedEventError, SignatureVerificationError } from './errors.js';
-import { isCurrencyCode } from './resources/coerce.js';
+import { isCurrencyCode, withRemovedMoney } from './resources/coerce.js';
 import type { WebhookEnvelope } from './webhook-events.js';
 
 const DEFAULT_TOLERANCE = 300;
@@ -142,11 +142,14 @@ function withMoney(event: string, data: Record<string, unknown>): Record<string,
 
   const { amount_vnd: vnd, ...rest } = data;
   const money = old ? { amount: vnd, currency: 'VND' } : data;
-  if (!Number.isInteger(money.amount) || (money.amount as number) <= 0) {
-    throw refuse('the amount is not a positive integer');
+  if (!Number.isSafeInteger(money.amount) || (money.amount as number) <= 0) {
+    throw refuse('the amount is not a positive integer up to 2^53-1');
   }
   if (!isCurrencyCode(money.currency)) throw refuse('no ISO 4217 `currency` beside `amount`');
-  return { ...rest, amount: money.amount, currency: money.currency };
+  return withRemovedMoney(
+    { ...rest, amount: money.amount, currency: money.currency },
+    { amount_vnd: 'amount' },
+  );
 }
 
 function normalizeHeaders(headers: HeaderBag): Map<string, string> {

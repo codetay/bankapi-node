@@ -1,5 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { inspect, isDeepStrictEqual } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { MalformedEventError, SignatureVerificationError } from '../src/errors.js';
 import { constructEvent, decodeSecret, verifySignature } from '../src/webhook.js';
@@ -36,6 +37,8 @@ const at = (v: Vector) => ({ now: Number(v.timestamp) });
 const eventOf = (v: Vector) => constructEvent(v.body, headersFor(v), v.secret, at(v));
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/** Its amount is a valid int64, but JSON.parse has already rounded it. */
+const tooLarge = byName('banking.credit.amount_above_2_pow_53');
 const mustIgnore = file.vectors.filter((v) => v.must_ignore === true);
 
 describe('golden vectors from KIT-RS', () => {
@@ -43,6 +46,8 @@ describe('golden vectors from KIT-RS', () => {
     expect(file.vectors).toHaveLength(9);
     expect(file.vectors.filter((v) => v.previous_secret)).not.toHaveLength(0);
     for (const v of file.vectors) {
+      verifySignature(v.body, headersFor(v), v.secret, at(v));
+      if (v === tooLarge) continue;
       const event = eventOf(v);
       expect(event.webhookId).toBe(v.msg_id);
       expect(event.api_version).toBe('2');
@@ -113,12 +118,9 @@ describe('golden vectors from KIT-RS', () => {
     expect(event.data).toEqual({ note: 'receivers must accept unknown types: A & B <tag> > end' });
   });
 
-  it('keeps the exact digits above 2^53 in the signed body (JSON.parse rounds them: documented)', () => {
-    const v = byName('banking.credit.amount_above_2_pow_53');
-    expect(v.body).toContain('"amount":9007199254740993');
-    const event = eventOf(v);
-    if (!isWebhookEvent(event, 'banking.credit')) throw new Error('not banking.credit');
-    expect(Number.isSafeInteger(event.data.amount)).toBe(false);
+  it('refuses an amount above 2^53-1 instead of handing over the rounded one', () => {
+    expect(tooLarge.body).toContain('"amount":9007199254740993');
+    expect(() => eventOf(tooLarge)).toThrow(MalformedEventError);
   });
 
   it('types a calendar-date quota period as data, not an instant', () => {
@@ -248,6 +250,7 @@ describe('the money of a banking event', () => {
     ['a string amount', { amount: '50000', currency: 'VND' }],
     ['a fractional amount', { amount: 1.5, currency: 'VND' }],
     ['a zero amount', { amount: 0, currency: 'VND' }],
+    ['an amount JSON.parse rounds', { amount: 2 ** 53, currency: 'VND' }],
   ])('throws MalformedEventError on %s', (_name, money) => {
     for (const type of MONEY_TYPES) {
       expect(() => deliver(type, money)).toThrow(MalformedEventError);
@@ -258,6 +261,31 @@ describe('the money of a banking event', () => {
     expect(() => deliver('banking.credit', { amount: 50000 })).not.toThrow(
       SignatureVerificationError,
     );
+  });
+
+  it('never pays an order through the code of rc.1, which read `amount_vnd`', () => {
+    // `undefined < 150000` is false: without the getter this handler pays the order.
+    const handler = (data: Record<string, unknown>) =>
+      (data.amount_vnd as number) < 150000 ? 'underpaid' : 'paid';
+    for (const type of MONEY_TYPES) {
+      for (const money of [{ amount: 1000, currency: 'VND' }, { amount_vnd: 1000 }]) {
+        const data: unknown = deliver(type, money).data;
+        expect(() => handler(data as Record<string, unknown>)).toThrow(
+          /`amount_vnd`.*`amount`.*`currency`/,
+        );
+      }
+    }
+  });
+
+  it('hides the removed name from everything but a read of it', () => {
+    const { data } = deliver('banking.credit', { amount_vnd: 1000 });
+    const plain = { transaction_id: 'btx_1', amount: 1000, currency: 'VND' };
+    expect(Object.keys(data)).not.toContain('amount_vnd');
+    expect(JSON.parse(JSON.stringify(data))).toEqual(plain);
+    expect({ ...data }).toStrictEqual(plain);
+    expect(structuredClone(data)).toStrictEqual(plain);
+    expect(inspect(data)).not.toContain('amount_vnd');
+    expect(isDeepStrictEqual(data, plain)).toBe(true);
   });
 
   it('leaves the data of every other type alone', () => {

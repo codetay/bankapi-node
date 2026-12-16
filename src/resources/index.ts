@@ -10,6 +10,7 @@ import {
   recordList,
   str,
   strList,
+  withRemovedMoney,
 } from './coerce.js';
 
 /**
@@ -18,7 +19,7 @@ import {
  */
 export interface Transaction {
   id: string;
-  /** Minor units of `currency` (whole VND for `VND`). Above 2^53 the JSON number is already rounded by JSON.parse. */
+  /** Minor units of `currency` (whole VND for `VND`). An amount above 2^53-1 throws: JSON.parse has rounded it. */
   amount: number;
   /** ISO 4217. Compare it along with `amount`: 50000 USD is not 50000 VND. */
   currency: string;
@@ -44,26 +45,29 @@ export interface Transaction {
 export type TransactionDetail = Transaction;
 
 export function toTransaction(raw: Record<string, unknown>): Transaction {
-  return {
-    id: str(raw.id),
-    amount: minorUnits(raw, 'amount'),
-    currency: currencyCode(raw),
-    direction: str(raw.direction),
-    bankCode: str(raw.bank_code),
-    bankRef: str(raw.bank_ref),
-    accountNumber: str(raw.account_number),
-    vaNumber: optStr(raw.va_number),
-    connectionId: str(raw.connection_id),
-    description: str(raw.description),
-    matchStatus: optStr(raw.match_status),
-    matchedIntentId: optStr(raw.matched_intent_id),
-    matchedAt: optStr(raw.matched_at),
-    matchReviewReason: optStr(raw.match_review_reason),
-    transactionDate: str(raw.transaction_date),
-    lastSeenAt: str(raw.last_seen_at),
-    redeliveryCount: num(raw.redelivery_count),
-    createdAt: str(raw.created_at),
-  };
+  return withRemovedMoney(
+    {
+      id: str(raw.id),
+      amount: minorUnits(raw, 'amount'),
+      currency: currencyCode(raw),
+      direction: str(raw.direction),
+      bankCode: str(raw.bank_code),
+      bankRef: str(raw.bank_ref),
+      accountNumber: str(raw.account_number),
+      vaNumber: optStr(raw.va_number),
+      connectionId: str(raw.connection_id),
+      description: str(raw.description),
+      matchStatus: optStr(raw.match_status),
+      matchedIntentId: optStr(raw.matched_intent_id),
+      matchedAt: optStr(raw.matched_at),
+      matchReviewReason: optStr(raw.match_review_reason),
+      transactionDate: str(raw.transaction_date),
+      lastSeenAt: str(raw.last_seen_at),
+      redeliveryCount: num(raw.redelivery_count),
+      createdAt: str(raw.created_at),
+    },
+    { amountVnd: 'amount' },
+  );
 }
 
 export interface ConnectionCapabilities {
@@ -132,20 +136,29 @@ export interface BankingSummary {
   connections: Record<string, unknown>[];
 }
 
+const REMOVED_TOTALS = { credit_total_vnd: 'credit_total', debit_total_vnd: 'debit_total' };
+
 export function toBankingSummary(raw: Record<string, unknown>): BankingSummary {
-  return {
-    count: num(raw.count),
-    currency: currencyCode(raw),
-    creditTotal: minorUnits(raw, 'credit_total'),
-    creditMatchedTotal: minorUnits(raw, 'credit_matched_total'),
-    debitTotal: minorUnits(raw, 'debit_total'),
-    from: str(raw.from),
-    to: str(raw.to),
-    matchCounts: numRecord(raw.match_counts),
-    prev: record(raw.prev),
-    days: recordList(raw.days),
-    connections: recordList(raw.connections),
-  };
+  return withRemovedMoney(
+    {
+      count: num(raw.count),
+      currency: currencyCode(raw),
+      creditTotal: minorUnits(raw, 'credit_total'),
+      creditMatchedTotal: minorUnits(raw, 'credit_matched_total'),
+      debitTotal: minorUnits(raw, 'debit_total'),
+      from: str(raw.from),
+      to: str(raw.to),
+      matchCounts: numRecord(raw.match_counts),
+      prev: withRemovedMoney(record(raw.prev), REMOVED_TOTALS),
+      days: recordList(raw.days).map((day) => withRemovedMoney(day, REMOVED_TOTALS)),
+      connections: recordList(raw.connections).map((c) => withRemovedMoney(c, REMOVED_TOTALS)),
+    },
+    {
+      creditTotalVnd: 'creditTotal',
+      creditMatchedTotalVnd: 'creditMatchedTotal',
+      debitTotalVnd: 'debitTotal',
+    },
+  );
 }
 
 /** GET /v2/bank-connections/summary (schema ConnectionSummary). */
@@ -155,11 +168,18 @@ export interface ConnectionsSummary {
   connections: Record<string, unknown>[];
 }
 
+const REMOVED_WINDOWS = {
+  today_credit_vnd: 'today_credit',
+  today_debit_vnd: 'today_debit',
+  window_credit_vnd: 'window_credit',
+  window_debit_vnd: 'window_debit',
+};
+
 export function toConnectionsSummary(raw: Record<string, unknown>): ConnectionsSummary {
   return {
     from: str(raw.from),
     to: str(raw.to),
-    connections: recordList(raw.connections),
+    connections: recordList(raw.connections).map((c) => withRemovedMoney(c, REMOVED_WINDOWS)),
   };
 }
 
@@ -179,17 +199,20 @@ export interface PaymentIntent {
 }
 
 export function toPaymentIntent(raw: Record<string, unknown>): PaymentIntent {
-  return {
-    id: str(raw.id),
-    code: str(raw.code),
-    expectedAmount: minorUnits(raw, 'expected_amount'),
-    currency: currencyCode(raw),
-    status: str(raw.status),
-    matchedTransactionId: optStr(raw.matched_transaction_id),
-    matchedAt: optStr(raw.matched_at),
-    expiresAt: str(raw.expires_at),
-    createdAt: str(raw.created_at),
-  };
+  return withRemovedMoney(
+    {
+      id: str(raw.id),
+      code: str(raw.code),
+      expectedAmount: minorUnits(raw, 'expected_amount'),
+      currency: currencyCode(raw),
+      status: str(raw.status),
+      matchedTransactionId: optStr(raw.matched_transaction_id),
+      matchedAt: optStr(raw.matched_at),
+      expiresAt: str(raw.expires_at),
+      createdAt: str(raw.created_at),
+    },
+    { expectedAmountVnd: 'expectedAmount' },
+  );
 }
 
 /**

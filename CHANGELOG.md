@@ -28,7 +28,18 @@ the `v0.13.0` tag before release.
   | `today_credit_vnd`, … in `connectionsSummary()`        | `today_credit`, … + `currency`                                           |
   | webhook `event.data.amount_vnd`                        | `event.data.amount` + `event.data.currency`                              |
 
+- **Code that still reads an old name throws**, so it cannot pay an order by
+  mistake: `event.data.amount_vnd`, `tx.amountVnd`, `intent.expectedAmountVnd`,
+  the `*Vnd` totals and the `*_vnd` fields nested in the summaries. (A missing
+  field would read `undefined`, and `undefined < order.total` is `false`.) In a
+  webhook handler that is a `500`, which BankAPI retries: 12 attempts in about 70
+  minutes. Search your code for `amount_vnd` and `Vnd` before you deploy. A copy
+  of the object (spread, `JSON.stringify`, `structuredClone`) does not carry the
+  guard: code that reads an old name from a copy, a queue or a log gets
+  `undefined`.
 - Wherever you compare a payment with an order, compare the currency too.
+- An amount above 2^53-1 throws (`MalformedEventError`, `MalformedResponseError`)
+  instead of arriving rounded by `JSON.parse`.
 - REST calls need API 0.12 or later. A response whose money cannot be read (an
   older API answers `*_vnd`) throws `MalformedResponseError`; it used to read
   as 0.
@@ -53,6 +64,14 @@ the `v0.13.0` tag before release.
   rc.1 and 2.x find no `amount_vnd` in an event of API 0.12 or later.
 - REST calls: rc.1 works only with an API before 0.12, this version only with
   0.12 or later. Switch together with the API.
+- Your own queues: an event that rc.1 put there holds `amount_vnd` and no
+  `amount`, so new code reads `undefined` from it. Let them drain before you
+  deploy.
+- `Idempotency-Key`: calling `createPaymentIntent` again with a key already used
+  through rc.1 sends another body (`expected_amount`, `currency`), so the API
+  answers 422 `idempotency.key_reused` instead of replaying the first result. Let
+  calls in flight finish before you upgrade, or look the intent up with
+  `paymentIntents()` by its `code`.
 
 ## [3.0.0-rc.1] - 2026-11-17
 
@@ -113,36 +132,39 @@ v2; `https://api.bankapi.vn` serves it from the v2 cutover.
 
 ### Migrating from 2.x
 
-The money names in this table are those of rc.1; rc.2 above renames them again.
+The table gives the names of 3.0.0-rc.2. The money names of 2.x are still there,
+but **the same name now needs its `currency` compared too**: code that only reads
+`amount` still compiles and would take 500 USD (50000 minor units) for 50000 đồng.
 
-| 2.x                                                   | 3.0                                                       |
-| ----------------------------------------------------- | --------------------------------------------------------- |
-| `baseUrl: 'https://acme.bankapi.vn/v1'`               | `baseUrl: 'https://acme.bankapi.vn'`                      |
-| `/v1/banking/summary`                                 | `/v2/bank-transactions/summary`                           |
-| `/v1/banking/connections`, `…/summary`, `…/{id}`      | `/v2/bank-connections`, `…/summary`, `…/{connection_id}`  |
-| `/v1/banking/transactions`, `…/{id}`, `…/match`       | `/v2/bank-transactions`, `…/{transaction_id}`, `…/match`  |
-| `/v1/banking/payment-intents`, `…/{id}`               | `/v2/payment-intents`, `…/{intent_id}`                    |
-| `/v1/webhooks`, `…/{id}`, `…/deliveries`              | `/v2/connectors?type=webhook`, `…/{connector_id}`, …      |
-| `POST /v1/webhooks/{id}/enable`                       | `PATCH /v2/connectors/{connector_id}` `{"active": true}`  |
-| `summary.creditTotal` / `creditMatchedTotal`          | `summary.creditTotalVnd` / `creditMatchedTotalVnd`        |
-| `summary.debitTotal`                                  | `summary.debitTotalVnd`                                   |
-| `tx.amount`                                           | `tx.amountVnd`                                            |
-| `createPaymentIntent({ code, expectedAmount })`       | `createPaymentIntent({ code, expectedAmountVnd })`        |
-| `intent.expectedAmount`                               | `intent.expectedAmountVnd`                                |
-| `TransactionDetail` (extends `Transaction`)           | `TransactionDetail` = `Transaction`                       |
-| `detail.accountNumberMasked`                          | `tx.accountNumber` (full; mask it yourself)               |
-| `connection.balance`                                  | removed                                                   |
-| `await banking.connections()` (array)                 | `Page<Connection>`: `.items`, `for await`                 |
-| `create(url, types, description, { idempotencyKey })` | `create(url, types, description)`                         |
-| `delivery.id`, `delivery.createdAt`                   | `delivery.deliveryId`, `delivery.attemptedAt`             |
-| `bank.credit`, `BankCreditEvent`, `data.amount`       | `banking.credit`, `BankingCreditEvent`, `data.amount_vnd` |
-| `bank.payment.matched`                                | `banking.payment_matched`                                 |
-| `bank.debit`                                          | `banking.debit` (opt-in)                                  |
-| `webhook.test`, `WebhookTestEvent`                    | `connector.test`, `ConnectorTestEvent`                    |
-| `org.quota_exceeded`                                  | `quota.exceeded`                                          |
-| `org.created`, `org.member_invited`                   | `organization.created`, `organization.member_invited`     |
-| error codes `webhook.*`, `org.*`, `payment.*`         | `connector.*`, `organization.*`, `payments.*`             |
-| `GOKIT_DIR`, `gokit_ref`                              | `APIRS_DIR` + `KITRS_DIR`, `apirs_ref` + `kitrs_ref`      |
+| 2.x                                                   | 3.0                                                                     |
+| ----------------------------------------------------- | ----------------------------------------------------------------------- |
+| `baseUrl: 'https://acme.bankapi.vn/v1'`               | `baseUrl: 'https://acme.bankapi.vn'`                                    |
+| `/v1/banking/summary`                                 | `/v2/bank-transactions/summary`                                         |
+| `/v1/banking/connections`, `…/summary`, `…/{id}`      | `/v2/bank-connections`, `…/summary`, `…/{connection_id}`                |
+| `/v1/banking/transactions`, `…/{id}`, `…/match`       | `/v2/bank-transactions`, `…/{transaction_id}`, `…/match`                |
+| `/v1/banking/payment-intents`, `…/{id}`               | `/v2/payment-intents`, `…/{intent_id}`                                  |
+| `/v1/webhooks`, `…/{id}`, `…/deliveries`              | `/v2/connectors?type=webhook`, `…/{connector_id}`, …                    |
+| `POST /v1/webhooks/{id}/enable`                       | `PATCH /v2/connectors/{connector_id}` `{"active": true}`                |
+| `summary.creditTotal` / `creditMatchedTotal`          | the same names, in `summary.currency`                                   |
+| `summary.debitTotal`                                  | the same name, in `summary.currency`                                    |
+| `summary()`, `summary({ days })`                      | `summary({ currency })`, `summary({ currency, days })`                  |
+| `tx.amount`                                           | the same name, plus `tx.currency`                                       |
+| `createPaymentIntent({ code, expectedAmount })`       | `createPaymentIntent({ code, expectedAmount, currency })`               |
+| `intent.expectedAmount`                               | the same name, plus `intent.currency`                                   |
+| `TransactionDetail` (extends `Transaction`)           | `TransactionDetail` = `Transaction`                                     |
+| `detail.accountNumberMasked`                          | `tx.accountNumber` (full; mask it yourself)                             |
+| `connection.balance`                                  | removed                                                                 |
+| `await banking.connections()` (array)                 | `Page<Connection>`: `.items`, `for await`                               |
+| `create(url, types, description, { idempotencyKey })` | `create(url, types, description)`                                       |
+| `delivery.id`, `delivery.createdAt`                   | `delivery.deliveryId`, `delivery.attemptedAt`                           |
+| `bank.credit`, `BankCreditEvent`, `data.amount`       | `banking.credit`, `BankingCreditEvent`, `data.amount` + `data.currency` |
+| `bank.payment.matched`                                | `banking.payment_matched`                                               |
+| `bank.debit`                                          | `banking.debit` (opt-in)                                                |
+| `webhook.test`, `WebhookTestEvent`                    | `connector.test`, `ConnectorTestEvent`                                  |
+| `org.quota_exceeded`                                  | `quota.exceeded`                                                        |
+| `org.created`, `org.member_invited`                   | `organization.created`, `organization.member_invited`                   |
+| error codes `webhook.*`, `org.*`, `payment.*`         | `connector.*`, `organization.*`, `payments.*`                           |
+| `GOKIT_DIR`, `gokit_ref`                              | `APIRS_DIR` + `KITRS_DIR`, `apirs_ref` + `kitrs_ref`                    |
 
 API keys need the exact `connector:` scopes (`connector:create`,
 `connector:read`, `connector:update`, `connector:delete`) instead of the

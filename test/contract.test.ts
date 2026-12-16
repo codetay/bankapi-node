@@ -17,6 +17,7 @@ interface Call {
 
 interface SchemaLike {
   properties?: Record<string, unknown>;
+  required?: string[];
   allOf?: SchemaLike[];
   $ref?: string;
 }
@@ -174,6 +175,13 @@ describeContract(
     ],
     PaymentIntentCreate: ['code', 'expected_amount', 'currency', 'expires_in_secs'],
     TransactionMatch: ['intent_id'],
+  },
+  () => {
+    it('a payment intent needs an amount and its currency, as CreatePaymentIntentInput does', () => {
+      expect(spec.components.schemas.PaymentIntentCreate?.required).toEqual(
+        expect.arrayContaining(['code', 'expected_amount', 'currency']),
+      );
+    });
   },
 );
 
