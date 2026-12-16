@@ -58,7 +58,7 @@ describe('openapi spec lock', () => {
 
   // Holds for this pin only (v0.13 before its tag); the next pin updates both constants in its sync-spec commit.
   it('pins the v0.13 commits, not tag objects', () => {
-    expect(lock.apirs_ref).toBe('6f6411f14d1d500ee8765e2c6fed760d9f119a18');
-    expect(lock.kitrs_ref).toBe('d7fd058a6c983075c8b58bfe0534e76c5b93b6d0');
+    expect(lock.apirs_ref).toBe('adbcaa854080ce0bb62f9e4b5f7fada3030e1048');
+    expect(lock.kitrs_ref).toBe('f815aa08892c79938e57b8923770e0d0e43dcde0');
   });
 });
